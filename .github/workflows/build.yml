@@ -11,25 +11,23 @@ jobs:
     steps:
       - name: Download game files
         run: |
-          sudo apt-get update
-          sudo apt-get install -y p7zip-full
-          git clone https://github.com/hadiulislamdeloare-glitch/akhara-arena.git repo
           mkdir game
-          ARCHIVE=$(find repo -maxdepth 1 -type f \( -iname '*.zip' -o -iname '*.7z' \) | head -n 1)
-          if [ -z "$ARCHIVE" ]; then
-            echo "ZIP file not found"
-            exit 1
-          fi
-          7z x "$ARCHIVE" -ogame -y
+          cd game
+          wget -O game.zip "https://github.com/USERNAME/REPOSITORY/archive/refs/heads/main.zip"
+          7z x game.zip -y
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y p7zip-full
+
       - name: Build APK
         run: |
-          PROJECT_DIR=$(find game -name package.json -printf '%h\n' | head -n 1)
+          cd game
+          PROJECT_DIR=$(find . -name package.json -printf '%h\n' | head -n 1)
           cd "$PROJECT_DIR"
           npm install
           npm run build
@@ -46,4 +44,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ARENA-APK
-          path: game/**/android/app/build/outputs/apk/debug/app-debug.apk
+          path: game/*/android/app/build/outputs/apk/debug/app-debug.apk
