@@ -1,0 +1,55 @@
+
+name: Build ARENA APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install 7zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+
+      - name: Extract game
+        run: |
+          ARCHIVE=$(find . -maxdepth 1 -type f \( -iname '*.zip' -o -iname '*.7z' \) | head -n 1)
+          if [ -z "$ARCHIVE" ]; then
+            echo "Game archive not found"
+            exit 1
+          fi
+          mkdir game
+          7z x "$ARCHIVE" -ogame -y
+          PROJECT_DIR=$(find game -name package.json -printf '%h\n' | head -n 1)
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Build Android APK
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+          npm run build
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install -D @capacitor/cli@7
+          echo '{"appId":"com.arena.ludo","appName":"ARENA","webDir":"dist"}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARENA-APK
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
